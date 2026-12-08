@@ -2,7 +2,9 @@ package cn.wildfirechat.sdk;
 
 import cn.wildfirechat.common.APIPath;
 import cn.wildfirechat.pojos.*;
+import cn.wildfirechat.pojos.mesh.PojoSearchUserReq;
 import cn.wildfirechat.pojos.mesh.PojoSearchUserRes;
+import cn.wildfirechat.proto.ProtoConstants;
 import cn.wildfirechat.sdk.model.IMResult;
 import cn.wildfirechat.sdk.utilities.AdminHttpUtils;
 
@@ -71,19 +73,34 @@ public class UserAdmin {
     }
 
     /**
-     * 根据用户名称搜索用户（第一页，20条）
-     * <p>对用户名和昵称进行模糊匹配，仅返回未删除的普通用户和机器人。</p>
-     * @param keyword 用户名称关键词
+     * 搜索用户
+     * <p>
+     * 支持按用户名、手机号、用户ID、昵称等不同方式搜索，具体由 searchType 决定。
+     * 每页固定返回20条记录。
+     * </p>
+     * @param keyword 搜索关键词
+     * @param searchType 搜索类型，取值见 {@link ProtoConstants.SearchUserType}
+     * @param userType 用户类型，取值见 {@link ProtoConstants.UserSearchUserType}
+     * @param page 页码，从0开始
      * @return 搜索结果
      * @throws Exception 请求失败时抛出异常
      */
-    public static IMResult<PojoSearchUserRes> searchUserByName(String keyword) throws Exception {
-        return searchUserByName(keyword, 0);
+    public static IMResult<PojoSearchUserRes> searchUser(String keyword, int searchType, int userType, int page) throws Exception {
+        String path = APIPath.Search_User;
+        PojoSearchUserReq req = new PojoSearchUserReq();
+        req.keyword = keyword;
+        req.searchType = searchType;
+        req.userType = userType;
+        req.page = page;
+        return AdminHttpUtils.httpJsonPost(path, req, PojoSearchUserRes.class);
     }
 
     /**
      * 根据用户名称搜索用户
-     * <p>对用户名和昵称进行模糊匹配，仅返回未删除的普通用户和机器人。每页默认20条记录。</p>
+     * <p>
+     * 对用户名和昵称进行模糊匹配，仅返回未删除的普通用户和机器人。每页默认20条记录。
+     * 该接口为管理员接口，不受用户隐私搜索设置限制。
+     * </p>
      * @param keyword 用户名称关键词
      * @param page 页码，从0开始
      * @return 搜索结果
@@ -95,7 +112,10 @@ public class UserAdmin {
 
     /**
      * 根据用户名称搜索用户
-     * <p>对用户名和昵称进行模糊匹配，仅返回未删除的普通用户和机器人。</p>
+     * <p>
+     * 对用户名和昵称进行模糊匹配，仅返回未删除的普通用户和机器人。
+     * 该接口为管理员接口，不受用户隐私搜索设置限制。
+     * </p>
      * @param keyword 用户名称关键词
      * @param page 页码，从0开始
      * @param count 每页数量，为0时服务端使用默认值20，最大100
@@ -109,6 +129,26 @@ public class UserAdmin {
         req.page = page;
         req.count = count;
         return AdminHttpUtils.httpJsonPost(path, req, PojoSearchUserRes.class);
+    }
+
+    /**
+     * 根据用户名称搜索用户（第一页，20条）
+     * @param keyword 用户名称关键词
+     * @return 搜索结果
+     * @throws Exception 请求失败时抛出异常
+     */
+    public static IMResult<PojoSearchUserRes> searchUserByName(String keyword) throws Exception {
+        return searchUserByName(keyword, 0);
+    }
+
+    /**
+     * 根据用户名称搜索用户（第一页，20条）
+     * @param keyword 用户名称关键词
+     * @return 搜索结果
+     * @throws Exception 请求失败时抛出异常
+     */
+    public static IMResult<PojoSearchUserRes> searchUser(String keyword) throws Exception {
+        return searchUserByName(keyword, 0);
     }
 
     /**
