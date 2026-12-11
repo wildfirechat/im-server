@@ -39,6 +39,7 @@ public class UploadFileAction extends Action {
     private static final String KEY = "imfile";
     private static final Logger logger = LoggerFactory.getLogger(UploadFileAction.class);
     private static final HttpDataFactory factory = new DefaultHttpDataFactory(false);
+    private static final String secret = UUID.randomUUID().toString();
 
     public static class InvalidateTokenExecption extends Exception {
 
@@ -47,7 +48,7 @@ public class UploadFileAction extends Action {
     public static String getToken(int type, String key) {
         String signKey = KEY + "|" + (System.currentTimeMillis()) + "|" + type + "|" + key;
         try {
-            return DES.encryptDES(signKey);
+            return DES.encryptDES(signKey, secret);
         } catch (Exception e) {
             // TODO Auto-generated catch block
             e.printStackTrace();
@@ -57,7 +58,7 @@ public class UploadFileAction extends Action {
 
     public static int validateToken(String token, String[] fileNames) throws InvalidateTokenExecption {
         try {
-            String signKey = DES.decryptDES(token);
+            String signKey = DES.decryptDES(token, secret);
             String[] parts = signKey.split("\\|");
             if(parts.length >= 3) {
                 if(parts[0].equals(KEY)) {
@@ -80,7 +81,13 @@ public class UploadFileAction extends Action {
     @Override
     public boolean action(Request r, Response response) {
         if (r.getNettyRequest() instanceof FullHttpRequest) {
-
+            if(MediaServerConfig.USER_QINIU) {
+                logger.warn("Use qiniu, not internal media service!");
+                response.setStatus(HttpResponseStatus.BAD_REQUEST);
+                response.setContent("http decode failed");
+                return true;
+            }
+            
             FullHttpRequest request = (FullHttpRequest) r.getNettyRequest();
             String requestId = UUID.randomUUID().toString().replace("-", "");
             logger.info("HttpFileServerHandler received a request: method=" + request.getMethod() + ", uri=" + request.getUri() + ", requestId=" + requestId);
