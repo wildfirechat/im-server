@@ -82,6 +82,7 @@ public interface APIPath {
     String Msg_Delete = "/admin/message/delete";
     String Msg_Update = "/admin/message/update";
     String Msg_GetOne = "/admin/message/get_one";
+    String Msg_GetMessages = "/admin/message/get_messages";
     String Msg_Broadcast = "/admin/message/broadcast";
     String Msg_Multicast = "/admin/message/multicast";
     String Msg_RecallBroadCast = "/admin/message/recall_broadcast";
@@ -171,6 +172,7 @@ public interface APIPath {
     String Robot_Message_Recall = "/robot/message/recall";
     String Robot_Message_Update = "/robot/message/update";
     String Robot_Get_Message = "/robot/message/get_one";
+    String Robot_Get_Messages = "/robot/message/get_messages";
     String Robot_Set_Callback = "/robot/set_callback";
     String Robot_Get_Callback = "/robot/get_callback";
     String Robot_Delete_Callback = "/robot/delete_callback";

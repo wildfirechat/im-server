@@ -1065,6 +1065,7 @@ public class Main {
      * <ul>
      * <li>发送单聊消息</li>
      * <li>获取消息详情</li>
+     * <li>按用户和会话分页获取消息（仅专业版）</li>
      * <li>撤回消息</li>
      * <li>删除消息（仅商业版）</li>
      * <li>更新消息内容（仅商业版）</li>
@@ -1102,6 +1103,19 @@ public class Main {
         } else {
             System.out.println("get message failure");
             System.exit(-1);
+        }
+
+        if (commercialServer) {
+            final long messageUid = resultSendMessage.getResult().getMessageUid();
+            IMResult<OutputMessageDataList> messagesResult = MessageAdmin.getMessages("ff1", conversation, Collections.singletonList(payload.getType()), 0, 20, false);
+            if (messagesResult != null && messagesResult.getErrorCode() == ErrorCode.ERROR_CODE_SUCCESS
+                && messagesResult.getResult() != null && messagesResult.getResult().getMessages() != null
+                && messagesResult.getResult().getMessages().stream().anyMatch(message -> message.getMessageId() == messageUid)) {
+                System.out.println("get messages success");
+            } else {
+                System.out.println("get messages failure");
+                System.exit(-1);
+            }
         }
 
         IMResult<String> stringIMResult = MessageAdmin.recallMessage("user1", resultSendMessage.getResult().getMessageUid());
@@ -2007,6 +2021,7 @@ public class Main {
      * <li>初始化RobotService（使用IM端口80）</li>
      * <li>获取机器人信息</li>
      * <li>发送消息</li>
+     * <li>按用户和会话分页获取消息（仅专业版）</li>
      * <li>撤回消息（仅商业版）</li>
      * <li>更新消息（仅商业版）</li>
      * <li>获取用户信息</li>
@@ -2150,6 +2165,17 @@ public class Main {
 
         if(commercialServer) {
             Thread.sleep(1000);
+            final long messageUid = resultRobotSendMessage.getResult().getMessageUid();
+            IMResult<OutputMessageDataList> messagesResult = robotService.getMessages(robotService.getRobotId(), conversation, Collections.singletonList(payload.getType()), 0, 20, false);
+            if (messagesResult != null && messagesResult.getErrorCode() == ErrorCode.ERROR_CODE_SUCCESS
+                && messagesResult.getResult() != null && messagesResult.getResult().getMessages() != null
+                && messagesResult.getResult().getMessages().stream().anyMatch(message -> message.getMessageId() == messageUid)) {
+                System.out.println("robot get messages success");
+            } else {
+                System.out.println("robot get messages failure");
+                System.exit(-1);
+            }
+
             IMResult<String> recallMessageResult = robotService.recallMessage(resultRobotSendMessage.result.getMessageUid());
             if (recallMessageResult != null && recallMessageResult.getErrorCode() == ErrorCode.ERROR_CODE_SUCCESS) {
                 System.out.println("robot recall message success");

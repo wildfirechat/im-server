@@ -161,7 +161,6 @@ public class RobotService implements Closeable {
 
     /**
      * 获取单条消息，只能是机器人参与会话中的消息
-     * <p>如果想要更多消息的读取，可以直接读取IM服务的数据库</p>
      * @param messageUid 消息UID
      * @return 消息数据
      * @throws Exception 请求失败时抛出异常
@@ -170,6 +169,23 @@ public class RobotService implements Closeable {
         String path = APIPath.Robot_Get_Message;
         InputMessageUid inputMessageUid = new InputMessageUid(messageUid);
         return robotHttpUtils.httpJsonPost(path, inputMessageUid, OutputMessageData.class);
+    }
+
+    /**
+     * 按用户和会话分页获取消息（仅专业版支持），用户ID只能是当前机器人或机器人owner的ID
+     * @param userId 用户ID，只能是当前机器人ID或者机器人Owner的用户ID
+     * @param conversation 会话信息
+     * @param contentTypes 消息类型列表，null或空表示不过滤消息类型
+     * @param beforeUid 分页游标消息UID；向前翻页且为0时从最新消息开始
+     * @param count 每页消息数量，最大1000
+     * @param newMsg 是否获取游标之后的消息，false表示获取游标之前的消息
+     * @return 消息列表
+     * @throws Exception 请求失败时抛出异常
+     */
+    public IMResult<OutputMessageDataList> getMessages(String userId, Conversation conversation, List<Integer> contentTypes, long beforeUid, int count, boolean newMsg) throws Exception {
+        String path = APIPath.Robot_Get_Messages;
+        InputGetMessages input = new InputGetMessages(userId, conversation, contentTypes, beforeUid, count, newMsg);
+        return robotHttpUtils.httpJsonPost(path, input, OutputMessageDataList.class);
     }
 
     /**
