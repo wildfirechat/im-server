@@ -77,7 +77,7 @@ public class IMAction extends Action {
                 WFCMessage.IMHttpWrapper wrapper = WFCMessage.IMHttpWrapper.parseFrom(bytes);
                 String token = wrapper.getToken();
                 String userId = Tokenor.getUserId(token.getBytes());
-                if (userId == null) {
+                if (userId == null || !userId.equals(session.getUsername()) || !cid.equals(wrapper.getClientId())) {
                     sendResponse(response, ErrorCode.ERROR_CODE_TOKEN_ERROR, null);
                 } else {
                     if(messagesStore.getUserStatus(userId) == ProtoConstants.UserStatus.Forbidden) {

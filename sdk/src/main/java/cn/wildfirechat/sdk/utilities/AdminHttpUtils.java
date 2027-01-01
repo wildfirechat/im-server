@@ -3,7 +3,6 @@ package cn.wildfirechat.sdk.utilities;
 import cn.wildfirechat.sdk.model.IMResult;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
-import org.apache.commons.codec.digest.DigestUtils;
 import org.apache.http.HttpResponse;
 import org.apache.http.client.config.RequestConfig;
 import org.apache.http.client.methods.HttpGet;
@@ -18,7 +17,6 @@ import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.security.SecureRandom;
 import java.util.concurrent.TimeUnit;
 
 /**
@@ -40,12 +38,12 @@ public class AdminHttpUtils extends HttpUtils {
     private static final int MAX_CONN_PER_ROUTE = 50;
     private static final long IDLE_CONNECTION_EVICT_TIME = 60L;
     private static final int VALIDATE_AFTER_INACTIVITY = 1000;
-    private static final SecureRandom SECURE_RANDOM = new SecureRandom();
-    private static final int NONCE_MAX_RANGE = 1000000;
 
     // ======================== 线程安全的全局变量 ========================
     private static volatile String adminUrl;
     private static volatile String adminSecret;
+    /** 是否使用 v2 签名，默认开启；旧服务端可通过 init(..., false) 关闭 */
+    private static volatile boolean supportV2 = true;
 
     public static CloseableHttpClient getHttpClient() {
         return httpClient;
@@ -56,7 +54,21 @@ public class AdminHttpUtils extends HttpUtils {
 
     // ======================== 初始化方法 ========================
     public static void init(String url, String secret) {
-        init(url, secret, DEFAULT_SOCKET_TIMEOUT);
+        init(url, secret, DEFAULT_SOCKET_TIMEOUT, true);
+    }
+
+    public static void init(String url, String secret, boolean supportV2) {
+        init(url, secret, DEFAULT_SOCKET_TIMEOUT, supportV2);
+    }
+
+    /**
+     * 初始化HTTP客户端和配置（默认使用 v2 签名，兼容旧服务端请使用 init(url, secret, timeout, false)）
+     * @param url IM服务管理地址
+     * @param secret 管理密钥
+     * @param timeout 套接字超时时间（毫秒）
+     */
+    public static void init(String url, String secret, int timeout) {
+        init(url, secret, timeout, true);
     }
 
     /**
@@ -64,14 +76,16 @@ public class AdminHttpUtils extends HttpUtils {
      * @param url IM服务管理地址
      * @param secret 管理密钥
      * @param timeout 套接字超时时间（毫秒）
+     * @param supportV2 是否使用 v2 签名；旧版本服务端不兼容 v2，传 false 使用 v1
      */
-    public static synchronized void init(String url, String secret, int timeout) {
+    public static synchronized void init(String url, String secret, int timeout, boolean supportV2) {
         // 参数校验
         if (isNullOrEmpty(url) || isNullOrEmpty(secret)) {
             throw new IllegalArgumentException("IM服务地址或密钥不能为空");
         }
         adminUrl = url.trim();
         adminSecret = secret.trim();
+        AdminHttpUtils.supportV2 = supportV2;
 
         // 若已存在HttpClient，先关闭再重新初始化（支持配置更新）
         if (httpClient != null) {
@@ -129,19 +143,10 @@ public class AdminHttpUtils extends HttpUtils {
 
     // ======================== HTTP JSON POST请求 ========================
     public static <T> IMResult<T> httpJsonPost(String path, Object object, Class<T> clazz) throws Exception {
-        return httpJsonPost(adminUrl, adminSecret, httpClient, path, object, clazz, httpPost -> {
-            // 构建签名头
-            int nonce = SECURE_RANDOM.nextInt(NONCE_MAX_RANGE) + 1; // 安全随机数
-            long timestamp = System.currentTimeMillis();
-            String signStr = nonce + "|" + adminSecret + "|" + timestamp;
-            String sign = DigestUtils.sha1Hex(signStr);
-
-            // 设置请求头
+        return httpJsonPost(adminUrl, adminSecret, httpClient, path, object, clazz, (httpPost, body) -> {
             httpPost.setHeader("Content-type", "application/json; charset=utf-8");
             httpPost.setHeader("Connection", "Keep-Alive");
-            httpPost.setHeader("nonce", String.valueOf(nonce));
-            httpPost.setHeader("timestamp", String.valueOf(timestamp));
-            httpPost.setHeader("sign", sign);
+            SignUtils.addSignHeaders(httpPost, adminSecret, body, supportV2);
         });
     }
 }

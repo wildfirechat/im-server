@@ -231,7 +231,7 @@ public class ServerSetting {
 		if(StrUtil.isBlank(path)){
 			path = StrUtil.SLASH;
 		}
-        Class<? extends Action> cls = getActionMap(method).get(path.trim());
+        Class<? extends Action> cls = getActionMap(method).get(path);
         if(cls != null) {
             try {
                 return cls.newInstance();

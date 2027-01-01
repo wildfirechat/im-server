@@ -13,12 +13,12 @@ import cn.wildfirechat.proto.ProtoConstants;
 import com.google.gson.Gson;
 import com.xiaoleilu.loServer.RestResult;
 import com.xiaoleilu.loServer.action.Action;
+import com.xiaoleilu.loServer.action.ApiSignUtils;
 import com.xiaoleilu.loServer.handler.Request;
 import com.xiaoleilu.loServer.handler.Response;
 import io.moquette.persistence.ServerAPIHelper;
 import io.netty.handler.codec.http.HttpResponseStatus;
 import io.netty.util.internal.StringUtil;
-import org.apache.commons.codec.digest.DigestUtils;
 import cn.wildfirechat.common.ErrorCode;
 import org.slf4j.LoggerFactory;
 import win.liyufan.im.RateLimiter;
@@ -29,21 +29,12 @@ import java.util.concurrent.Executor;
 abstract public class AdminAction extends Action {
     private static final org.slf4j.Logger LOG = LoggerFactory.getLogger(AdminAction.class);
     private static String SECRET_KEY = "123456";
-    private static boolean NO_CHECK_TIME = false;
     public static void setSecretKey(String secretKey) {
         SECRET_KEY = secretKey;
     }
 
     public static String getSecretKey() {
         return SECRET_KEY;
-    }
-
-    public static void setNoCheckTime(String noCheckTime) {
-        try {
-            NO_CHECK_TIME = Boolean.parseBoolean(noCheckTime);
-        } catch (Exception e) {
-
-        }
     }
 
     @Override
@@ -82,13 +73,20 @@ abstract public class AdminAction extends Action {
             return ErrorCode.ERROR_CODE_API_NOT_SIGNED;
         }
 
-        if (!NO_CHECK_TIME && System.currentTimeMillis() - ts > 2 * 60 * 60 * 1000) {
-            return ErrorCode.ERROR_CODE_SIGN_EXPIRED;
+        String signVersion = ApiSignUtils.getSignVersion(request);
+        if (!ApiSignUtils.isSupportedVersion(signVersion)) {
+            LOG.warn("Unsupported sign version for admin api {}", request.getPath());
+            return ErrorCode.ERROR_CODE_API_NOT_SIGNED;
         }
-
-        String str = nonce + "|" + SECRET_KEY + "|" + timestamp;
-        String localSign = DigestUtils.sha1Hex(str);
-        return localSign.equals(sign) ? ErrorCode.ERROR_CODE_SUCCESS : ErrorCode.ERROR_CODE_AUTH_FAILURE;
+        boolean v2 = ApiSignUtils.isV2(signVersion);
+        ErrorCode timeErrorCode = ApiSignUtils.checkTimeWindow(ts, v2);
+        if (timeErrorCode != ErrorCode.ERROR_CODE_SUCCESS) {
+            return timeErrorCode;
+        }
+        if (v2) {
+            return ApiSignUtils.verifyV2(request, SECRET_KEY, "admin", "", nonce, timestamp, ts, sign);
+        }
+        return ApiSignUtils.verifyV1(nonce, SECRET_KEY, timestamp, sign);
     }
 
     protected void sendResponse(Response response, ErrorCode errorCode, Object data) {

@@ -52,13 +52,24 @@ public class RobotService implements Closeable {
     private final RobotHttpUtils robotHttpUtils;
 
     /**
-     * 创建机器人服务实例
+     * 创建机器人服务实例（默认使用 v2 签名）
      * @param url IM服务器地址
      * @param robotId 机器人ID
      * @param robotSecret 机器人密钥
      */
     public RobotService(String url, String robotId, String robotSecret) {
-        robotHttpUtils = new RobotHttpUtils(url, robotId, robotSecret);
+        this(url, robotId, robotSecret, true);
+    }
+
+    /**
+     * 创建机器人服务实例
+     * @param url IM服务器地址
+     * @param robotId 机器人ID
+     * @param robotSecret 机器人密钥
+     * @param supportV2 是否使用 v2 签名；旧版本服务端不支持 v2，传 false 使用 v1
+     */
+    public RobotService(String url, String robotId, String robotSecret, boolean supportV2) {
+        robotHttpUtils = new RobotHttpUtils(url, robotId, robotSecret, supportV2);
     }
 
     /**

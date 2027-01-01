@@ -5,7 +5,6 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import ikidou.reflect.TypeBuilder;
 import io.netty.util.internal.StringUtil;
-import org.apache.commons.codec.digest.DigestUtils;
 import org.apache.http.HttpResponse;
 import org.apache.http.HttpStatus;
 import org.apache.http.client.HttpClient;
@@ -46,6 +45,8 @@ public class RobotHttpUtils extends HttpUtils implements Closeable {
     private final String robotId;
     private final String robotSecret;
     private final CloseableHttpClient httpClient;
+    /** 是否使用 v2 签名，默认开启；旧服务端可传 false 使用 v1 */
+    private final boolean supportV2;
 
     private final int port;
 
@@ -60,9 +61,17 @@ public class RobotHttpUtils extends HttpUtils implements Closeable {
     }
 
     public RobotHttpUtils(String url, String robotId, String robotSecret) {
+        this(url, robotId, robotSecret, true);
+    }
+
+    /**
+     * @param supportV2 是否使用 v2 签名；旧版本服务端不兼容 v2，传 false 使用 v1
+     */
+    public RobotHttpUtils(String url, String robotId, String robotSecret, boolean supportV2) {
         this.url = url.trim();
         this.robotId = robotId.trim();
         this.robotSecret = robotSecret.trim();
+        this.supportV2 = supportV2;
         try {
             URL u = new URL(this.url);
             int port = u.getPort();
@@ -97,18 +106,11 @@ public class RobotHttpUtils extends HttpUtils implements Closeable {
 
 
     public <T> IMResult<T> httpJsonPost(String path, Object object, Class<T> clazz) throws Exception{
-        return httpJsonPost(url, robotId, httpClient, path, object, clazz, post -> {
-            int nonce = (int)(Math.random() * 100000 + 3);
-            long timestamp = System.currentTimeMillis();
-            String str = nonce + "|" + robotSecret + "|" + timestamp;
-            String sign = DigestUtils.sha1Hex(str);
-
+        return httpJsonPost(url, robotId, httpClient, path, object, clazz, (post, body) -> {
             post.setHeader("Content-type", "application/json; charset=utf-8");
             post.setHeader("Connection", "Keep-Alive");
-            post.setHeader("nonce", nonce + "");
-            post.setHeader("timestamp", "" + timestamp);
             post.setHeader("rid", robotId);
-            post.setHeader("sign", sign);
+            SignUtils.addSignHeaders(post, robotSecret, body, supportV2);
         });
     }
 

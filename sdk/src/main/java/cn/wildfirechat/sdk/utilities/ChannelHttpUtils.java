@@ -4,7 +4,6 @@ import cn.wildfirechat.sdk.model.IMResult;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import ikidou.reflect.TypeBuilder;
-import org.apache.commons.codec.digest.DigestUtils;
 import org.apache.http.HttpResponse;
 import org.apache.http.HttpStatus;
 import org.apache.http.client.HttpClient;
@@ -44,6 +43,8 @@ public class ChannelHttpUtils extends HttpUtils implements Closeable {
     private String channelId;
     private String channelSecret;
     private final CloseableHttpClient httpClient;
+    /** 是否使用 v2 签名，默认开启；旧服务端可传 false 使用 v1 */
+    private final boolean supportV2;
 
     private final int port;
 
@@ -58,9 +59,17 @@ public class ChannelHttpUtils extends HttpUtils implements Closeable {
     }
 
     public ChannelHttpUtils(String imurl, String channelId, String secret) {
+        this(imurl, channelId, secret, true);
+    }
+
+    /**
+     * @param supportV2 是否使用 v2 签名；旧版本服务端不兼容 v2，传 false 使用 v1
+     */
+    public ChannelHttpUtils(String imurl, String channelId, String secret, boolean supportV2) {
         this.imurl = imurl.trim();
         this.channelId = channelId.trim();
         this.channelSecret = secret.trim();
+        this.supportV2 = supportV2;
         try {
             URL u = new URL(this.imurl);
             int port = u.getPort();
@@ -94,18 +103,11 @@ public class ChannelHttpUtils extends HttpUtils implements Closeable {
     }
 
     public <T> IMResult<T> httpJsonPost(String path, Object object, Class<T> clazz) throws Exception{
-        return httpJsonPost(imurl, channelId, httpClient, path, object, clazz, post -> {
-            int nonce = (int)(Math.random() * 100000 + 3);
-            long timestamp = System.currentTimeMillis();
-            String str = nonce + "|" + channelSecret + "|" + timestamp;
-            String sign = DigestUtils.sha1Hex(str);
-
+        return httpJsonPost(imurl, channelId, httpClient, path, object, clazz, (post, body) -> {
             post.setHeader("Content-type", "application/json; charset=utf-8");
             post.setHeader("Connection", "Keep-Alive");
-            post.setHeader("nonce", nonce + "");
-            post.setHeader("timestamp", "" + timestamp);
             post.setHeader("cid", channelId);
-            post.setHeader("sign", sign);
+            SignUtils.addSignHeaders(post, channelSecret, body, supportV2);
         });
     }
 

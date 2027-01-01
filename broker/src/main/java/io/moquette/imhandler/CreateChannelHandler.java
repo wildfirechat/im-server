@@ -16,7 +16,6 @@ import io.netty.buffer.ByteBuf;
 import cn.wildfirechat.common.ErrorCode;
 import win.liyufan.im.IMTopic;
 
-import static cn.wildfirechat.proto.ProtoConstants.RequestSourceType.Request_From_Admin;
 import static win.liyufan.im.IMTopic.PutUserSettingTopic;
 import static win.liyufan.im.UserSettingScope.kUserSettingMyChannels;
 
@@ -24,19 +23,19 @@ import static win.liyufan.im.UserSettingScope.kUserSettingMyChannels;
 public class CreateChannelHandler extends GroupHandler<WFCMessage.ChannelInfo> {
     @Override
     public ErrorCode action(ByteBuf ackPayload, String clientID, String fromUser, ProtoConstants.RequestSourceType requestSourceType, WFCMessage.ChannelInfo request, Qos1PublishHandler.IMCallback callback) {
-        boolean isAdmin = requestSourceType == Request_From_Admin;
+        if (requestSourceType != ProtoConstants.RequestSourceType.Request_From_Admin) {
+            return ErrorCode.ERROR_CODE_NOT_RIGHT;
+        }
+        boolean isAdmin = true;
         WFCMessage.ChannelInfo.Builder builder = request.toBuilder();
         if (StringUtil.isNullOrEmpty(request.getTargetId())) {
             builder.setTargetId(m_messagesStore.getShortUUID());
         }
-        if (!isAdmin || StringUtil.isNullOrEmpty(request.getOwner())) {
+        if (StringUtil.isNullOrEmpty(request.getOwner())) {
             builder.setOwner(fromUser);
         }
-        if (!isAdmin || StringUtil.isNullOrEmpty(request.getSecret())) {
+        if (StringUtil.isNullOrEmpty(request.getSecret())) {
             builder.setSecret(m_messagesStore.getShortUUID());
-        }
-        if (!isAdmin) {
-            builder.setStatus(request.getStatus() & ProtoConstants.ChannelState.Channel_State_Mask_Private);
         }
 
         long update = System.currentTimeMillis();
@@ -48,7 +47,7 @@ public class CreateChannelHandler extends GroupHandler<WFCMessage.ChannelInfo> {
             WFCMessage.ModifyUserSettingReq modifyUserSettingReq = WFCMessage.ModifyUserSettingReq.newBuilder().setScope(kUserSettingMyChannels).setKey(request.getTargetId()).setValue("1").build();
             mServer.onApiMessage(fromUser, null, modifyUserSettingReq.toByteArray(), 0, fromUser, PutUserSettingTopic, requestSourceType);
             byte[] data;
-            if (requestSourceType == Request_From_Admin) {
+            if (isAdmin) {
                 //When server api create channel, need return channelId and secret together.
                 data = (request.getTargetId() + "|" + request.getSecret()).getBytes();
             } else {

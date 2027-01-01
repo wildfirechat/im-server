@@ -108,7 +108,11 @@ public class Qos1PublishHandler extends QosPublishHandler {
 
     public void onApiMessage(String fromUser, String clientId, byte[] message, int requestId, String from, String request, ProtoConstants.RequestSourceType requestSourceType) {
         if (request.equals(ServerAPIHelper.CHECK_USER_ONLINE_REQUEST)) {
-            checkUserOnlineHandler(message, ackPayload -> ServerAPIHelper.sendResponse(ERROR_CODE_SUCCESS.getCode(), ackPayload, from, requestId));
+            if (requestSourceType == ProtoConstants.RequestSourceType.Request_From_Admin) {
+                checkUserOnlineHandler(message, ackPayload -> ServerAPIHelper.sendResponse(ERROR_CODE_SUCCESS.getCode(), ackPayload, from, requestId));
+            } else {
+                ServerAPIHelper.sendResponse(ERROR_CODE_NOT_RIGHT.getCode(), new byte[0], from, requestId);
+            }
         } else {
             imHandler(clientId, fromUser, request, message, (errorCode, ackPayload) -> {
                 if (requestId > 0) {

@@ -14,6 +14,7 @@ import cn.wildfirechat.proto.WFCMessage;
 import com.google.gson.Gson;
 import com.xiaoleilu.loServer.RestResult;
 import com.xiaoleilu.loServer.action.Action;
+import com.xiaoleilu.loServer.action.ApiSignUtils;
 import com.xiaoleilu.loServer.handler.Request;
 import com.xiaoleilu.loServer.handler.Response;
 import io.moquette.persistence.ServerAPIHelper;
@@ -22,7 +23,6 @@ import io.netty.handler.codec.http.FullHttpRequest;
 import io.netty.handler.codec.http.HttpRequest;
 import io.netty.handler.codec.http.HttpResponseStatus;
 import io.netty.util.internal.StringUtil;
-import org.apache.commons.codec.digest.DigestUtils;
 import cn.wildfirechat.common.ErrorCode;
 import org.slf4j.LoggerFactory;
 import win.liyufan.im.RateLimiter;
@@ -76,8 +76,15 @@ abstract public class ChannelAction extends Action {
             return ErrorCode.ERROR_CODE_API_NOT_SIGNED;
         }
 
-        if (System.currentTimeMillis() - ts > 2 * 60 * 60 * 1000) {
-            return ErrorCode.ERROR_CODE_SIGN_EXPIRED;
+        String signVersion = ApiSignUtils.getSignVersion(request);
+        if (!ApiSignUtils.isSupportedVersion(signVersion)) {
+            LOG.warn("Unsupported sign version for channel api {}", request.getPath());
+            return ErrorCode.ERROR_CODE_API_NOT_SIGNED;
+        }
+        boolean v2 = ApiSignUtils.isV2(signVersion);
+        ErrorCode timeErrorCode = ApiSignUtils.checkTimeWindow(ts, v2);
+        if (timeErrorCode != ErrorCode.ERROR_CODE_SUCCESS) {
+            return timeErrorCode;
         }
 
         channelInfo = messagesStore.getChannelInfo(cid);
@@ -89,9 +96,10 @@ abstract public class ChannelAction extends Action {
             return ErrorCode.ERROR_CODE_CHANNEL_NO_SECRET;
         }
 
-        String str = nonce + "|" + channelInfo.getSecret() + "|" + timestamp;
-        String localSign = DigestUtils.sha1Hex(str);
-        return localSign.equals(sign) ? ErrorCode.ERROR_CODE_SUCCESS : ErrorCode.ERROR_CODE_AUTH_FAILURE;
+        if (v2) {
+            return ApiSignUtils.verifyV2(request, channelInfo.getSecret(), "channel", cid, nonce, timestamp, ts, sign);
+        }
+        return ApiSignUtils.verifyV1(nonce, channelInfo.getSecret(), timestamp, sign);
     }
 
     protected void sendResponse(Response response, ErrorCode errorCode, Object data) {

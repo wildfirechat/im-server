@@ -48,8 +48,20 @@ public class HttpUtils extends JsonUtils {
         public void addHeaders(HttpPost httpPost);
     }
 
+    /**
+     * 需要拿到实际请求体（用于 v2 签名）的回调
+     */
+    public static interface BodyHeaderCallback {
+        public void addHeaders(HttpPost httpPost, String body);
+    }
+
     // ======================== HTTP JSON POST请求 ========================
     public static <T> IMResult<T> httpJsonPost(String adminUrl, String adminSecret, HttpClient httpClient, String path, Object object, Class<T> clazz, HeaderCallback headerCallback) throws Exception {
+        return httpJsonPost(adminUrl, adminSecret, httpClient, path, object, clazz,
+            (httpPost, body) -> headerCallback.addHeaders(httpPost));
+    }
+
+    public static <T> IMResult<T> httpJsonPost(String adminUrl, String adminSecret, HttpClient httpClient, String path, Object object, Class<T> clazz, BodyHeaderCallback headerCallback) throws Exception {
         // 前置校验
         validateInitStatus(adminUrl, adminSecret, httpClient);
         if (isNullOrEmpty(path)) {
@@ -59,10 +71,11 @@ public class HttpUtils extends JsonUtils {
         String url = adminUrl + path;
         HttpPost httpPost = new HttpPost(url);
         try {
-            headerCallback.addHeaders(httpPost);
+            // 先构造请求体，再设置请求头，便于 v2 签名对 body 做摘要
+            String jsonStr = object == null ? "" : GSON.toJson(object);
+            headerCallback.addHeaders(httpPost, jsonStr);
 
             // 设置请求体
-            String jsonStr = object == null ? "" : GSON.toJson(object);
             LOG.info("HTTP POST请求：{}，请求体：{}", url, truncateLogContent(jsonStr));
             StringEntity entity = new StringEntity(jsonStr, StandardCharsets.UTF_8);
             entity.setContentEncoding(StandardCharsets.UTF_8.name());

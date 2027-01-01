@@ -61,7 +61,7 @@ public class Request {
 
 	private String path;
 	private String ip;
-	private String body;
+	private byte[] bodyBytes;
 	private Map<String, String> headers = new HashMap<String, String>();
 	private Map<String, Object> params = new HashMap<String, Object>();
 	private Map<String, Cookie> cookies = new HashMap<String, Cookie>();
@@ -92,7 +92,7 @@ public class Request {
 			&& !HttpMethod.GET.equals(nettyRequest.method())) {
 			byte[] bytes = Utils.readBytesAndRewind(nettyRequest.content());
 			if (bytes != null && bytes.length > 0) {
-				this.body = new String(bytes, StandardCharsets.UTF_8);
+				this.bodyBytes = bytes;
 			}
 		}
 	}
@@ -103,7 +103,16 @@ public class Request {
 	 * @return 请求体字符串
 	 */
 	public String getBody() {
-		return body;
+		return bodyBytes == null ? null : new String(bodyBytes, StandardCharsets.UTF_8);
+	}
+
+	/**
+	 * 获得原始请求体字节，用于签名校验（仅admin/robot/channel的写接口在构建时捕获，其余为null）
+	 *
+	 * @return 请求体字节
+	 */
+	public byte[] getBodyBytes() {
+		return bodyBytes;
 	}
 
 	/**

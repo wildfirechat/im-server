@@ -32,13 +32,24 @@ public class ChannelServiceApi implements Closeable {
     private final ChannelHttpUtils channelHttpUtils;
 
     /**
-     * 创建频道服务实例
+     * 创建频道服务实例（默认使用 v2 签名）
      * @param imurl IM服务器地址
      * @param channelId 频道ID
      * @param secret 频道密钥
      */
     public ChannelServiceApi(String imurl, String channelId, String secret) {
-        channelHttpUtils = new ChannelHttpUtils(imurl, channelId, secret);
+        this(imurl, channelId, secret, true);
+    }
+
+    /**
+     * 创建频道服务实例
+     * @param imurl IM服务器地址
+     * @param channelId 频道ID
+     * @param secret 频道密钥
+     * @param supportV2 是否使用 v2 签名；旧版本服务端不支持 v2，传 false 使用 v1
+     */
+    public ChannelServiceApi(String imurl, String channelId, String secret, boolean supportV2) {
+        channelHttpUtils = new ChannelHttpUtils(imurl, channelId, secret, supportV2);
     }
 
     /**
