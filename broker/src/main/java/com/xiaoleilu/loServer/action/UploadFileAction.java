@@ -24,11 +24,18 @@ import org.slf4j.LoggerFactory;
 
 import java.io.File;
 import java.io.RandomAccessFile;
+import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.security.MessageDigest;
+import java.security.SecureRandom;
 import java.text.SimpleDateFormat;
+import java.util.Base64;
 import java.util.Date;
 import java.util.UUID;
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
 
 import static com.xiaoleilu.loServer.handler.HttpResponseHelper.getFileExt;
 
@@ -39,32 +46,51 @@ public class UploadFileAction extends Action {
     private static final String KEY = "imfile";
     private static final Logger logger = LoggerFactory.getLogger(UploadFileAction.class);
     private static final HttpDataFactory factory = new DefaultHttpDataFactory(false);
-    private static final String secret = UUID.randomUUID().toString();
+    // 本地上传 Token 使用 256-bit HMAC-SHA256，替代此前被截断为 8 位十六进制 DES 密钥的弱 Token
+    private static final SecureRandom SECURE_RANDOM = new SecureRandom();
+    private static final byte[] UPLOAD_TOKEN_HMAC_KEY = new byte[32];
+    static {
+        SECURE_RANDOM.nextBytes(UPLOAD_TOKEN_HMAC_KEY);
+    }
 
     public static class InvalidateTokenExecption extends Exception {
 
     }
 
     public static String getToken(int type, String key) {
-        String signKey = KEY + "|" + (System.currentTimeMillis()) + "|" + type + "|" + key;
+        String payload = KEY + "|" + System.currentTimeMillis() + "|" + type + (StringUtil.isNullOrEmpty(key) ? "" : "|" + key);
         try {
-            return DES.encryptDES(signKey, secret);
+            String payloadB64 = Base64.getUrlEncoder().withoutPadding().encodeToString(payload.getBytes(StandardCharsets.UTF_8));
+            return payloadB64 + "." + signUploadToken(payloadB64);
         } catch (Exception e) {
-            // TODO Auto-generated catch block
-            e.printStackTrace();
+            logger.error("generate local upload token failed", e);
         }
         return null;
     }
 
     public static int validateToken(String token, String[] fileNames) throws InvalidateTokenExecption {
         try {
-            String signKey = DES.decryptDES(token, secret);
-            String[] parts = signKey.split("\\|");
-            if(parts.length >= 3) {
-                if(parts[0].equals(KEY)) {
+            if (token == null) {
+                throw new Exception();
+            }
+            int dot = token.indexOf('.');
+            if (dot <= 0 || dot != token.lastIndexOf('.') || dot >= token.length() - 1) {
+                throw new Exception();
+            }
+            String payloadB64 = token.substring(0, dot);
+            String signature = token.substring(dot + 1);
+            String expected = signUploadToken(payloadB64);
+            if (!MessageDigest.isEqual(expected.getBytes(StandardCharsets.UTF_8), signature.getBytes(StandardCharsets.UTF_8))) {
+                throw new Exception();
+            }
+            String signKey = new String(Base64.getUrlDecoder().decode(payloadB64), StandardCharsets.UTF_8);
+            String[] parts = signKey.split("\\|", -1);
+            // 兼容 3 段（无签名文件名）和 4 段 Token；4 段必须带非空文件名；禁止 5 段及以上的 | 注入
+            if (parts.length == 3 || (parts.length == 4 && !StringUtil.isNullOrEmpty(parts[3]))) {
+                if (parts[0].equals(KEY)) {
                     long timestamp = Long.parseLong(parts[1]);
-                    if(Math.abs(System.currentTimeMillis() - timestamp) < 2 * 60 * 60 * 1000) {
-                        if(parts.length == 4) {
+                    if (Math.abs(System.currentTimeMillis() - timestamp) < 2 * 60 * 60 * 1000) {
+                        if (parts.length == 4) {
                             fileNames[0] = parts[3];
                         }
                         return Integer.parseInt(parts[2]);
@@ -72,10 +98,15 @@ public class UploadFileAction extends Action {
                 }
             }
         } catch (Exception e) {
-            // TODO Auto-generated catch block
-            //e.printStackTrace();
+            // fall through to reject
         }
         throw new InvalidateTokenExecption();
+    }
+
+    private static String signUploadToken(String payloadB64) throws Exception {
+        Mac mac = Mac.getInstance("HmacSHA256");
+        mac.init(new SecretKeySpec(UPLOAD_TOKEN_HMAC_KEY, "HmacSHA256"));
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(mac.doFinal(payloadB64.getBytes(StandardCharsets.UTF_8)));
     }
 
     @Override

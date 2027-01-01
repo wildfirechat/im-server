@@ -1515,14 +1515,15 @@ public class DatabaseStore {
                     sb.append(",");
                 }
             }
-            sb.append(") and _key like ?");
+            sb.append(") and _key like ? ESCAPE '!'");
 
             statement = connection.prepareStatement(sb.toString());
             int index = 1;
             for (String userId:users) {
                 statement.setString(index++, userId);
             }
-            statement.setString(index++, "1-_-" + groupId);
+            // 转义 LIKE 通配符，避免 groupId 含 %/_ 时跨群删除会话设置
+            statement.setString(index++, "1-_-" + escapeLikeKeyword(groupId));
 
             int count = statement.executeUpdate();
             LOG.info("Update rows {}", count);

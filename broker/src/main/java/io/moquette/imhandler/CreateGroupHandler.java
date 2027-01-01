@@ -63,6 +63,12 @@ public class CreateGroupHandler extends GroupHandler<WFCMessage.CreateGroupReque
             }
         }
 
+        String requestedGroupId = request.getGroup().getGroupInfo().getTargetId();
+        // 普通用户自定义 groupId 仅允许安全字符集，避免 %/:/空白等参与 SQL LIKE 或内部标识
+        if (!isAdmin && !StringUtil.isNullOrEmpty(requestedGroupId) && !requestedGroupId.matches("[A-Za-z0-9_-]{1,64}")) {
+            LOG.error("Create group failure, invalid group id {}", requestedGroupId);
+            return ErrorCode.INVALID_PARAMETER;
+        }
         if (request.getGroup().getGroupInfo().getTargetId().length() > 64
             || request.getGroup().getGroupInfo().getName().length() > 64
             || request.getGroup().getGroupInfo().getPortrait().length() > 1024) {

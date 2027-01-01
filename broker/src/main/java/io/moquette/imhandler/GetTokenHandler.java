@@ -22,6 +22,9 @@ import win.liyufan.im.UserSettingScope;
 public class GetTokenHandler extends IMHandler<WFCMessage.GetTokenRequest> {
     @Override
     public ErrorCode action(ByteBuf ackPayload, String clientID, String fromUser, ProtoConstants.RequestSourceType requestSourceType, WFCMessage.GetTokenRequest request, Qos1PublishHandler.IMCallback callback) {
+        if (requestSourceType != ProtoConstants.RequestSourceType.Request_From_Admin) {
+            return ErrorCode.ERROR_CODE_NOT_RIGHT;
+        }
         MemorySessionStore.Session session = m_sessionsStore.updateOrCreateUserSession(fromUser, clientID, request.getPlatform());
         WFCMessage.User userInfo = m_messagesStore.getUserInfo(fromUser);
         if(userInfo != null && userInfo.getType() == 1) {

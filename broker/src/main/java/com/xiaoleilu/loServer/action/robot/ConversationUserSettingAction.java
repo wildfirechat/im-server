@@ -58,6 +58,12 @@ public class ConversationUserSettingAction extends RobotAction {
                         sendResponse(response, ErrorCode.ERROR_CODE_NOT_EXIST, null);
                         return true;
                     }
+                    // 机器人必须是该群有效成员（或群主），才能批量修改群成员会话设置
+                    WFCMessage.GroupMember robotMember = messagesStore.getGroupMember(conversation.getTarget(), robot.getUid());
+                    if (!robot.getUid().equals(groupInfo.getOwner()) && (robotMember == null || robotMember.getType() == ProtoConstants.GroupMemberType.GroupMemberType_Removed)) {
+                        sendResponse(response, ErrorCode.ERROR_CODE_NOT_IN_GROUP, null);
+                        return true;
+                    }
 
                     List<WFCMessage.GroupMember> members = new ArrayList<>();
                     ErrorCode errorCode = messagesStore.getGroupMembers(null, conversation.getTarget(), 0, members);

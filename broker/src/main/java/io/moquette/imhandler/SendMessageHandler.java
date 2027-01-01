@@ -192,23 +192,31 @@ public class SendMessageHandler extends IMHandler<WFCMessage.Message> {
                 }
 
                 if (message.getConversation().getType() == ProtoConstants.ConversationType.ConversationType_Group ) {
+                    String groupId = message.getConversation().getTarget();
+                    WFCMessage.GroupInfo groupInfo = m_messagesStore.getGroupInfo(groupId);
+                    if (groupInfo == null) {
+                        return ErrorCode.ERROR_CODE_NOT_EXIST;
+                    }
+                    // 成员身份校验不能被“禁言例外类型”绕过；例外类型只跳过禁言/禁言成员检查
+                    if (!fromUser.equals(groupInfo.getOwner()) && !m_messagesStore.isMemberInGroup(fromUser, groupId)) {
+                        return ErrorCode.ERROR_CODE_NOT_IN_GROUP;
+                    }
                     if(!m_messagesStore.getGroupMuteExceptionTypes().contains(message.getContent().getType())) {
-                        errorCode = m_messagesStore.canSendMessageInGroup(fromUser, message.getConversation().getTarget());
+                        errorCode = m_messagesStore.canSendMessageInGroup(fromUser, groupId);
                         if (errorCode != ErrorCode.ERROR_CODE_SUCCESS) {
                             return errorCode;
                         }
                     }
                 } else if (message.getConversation().getType() == ProtoConstants.ConversationType.ConversationType_ChatRoom) {
-                    if(!m_messagesStore.getGroupMuteExceptionTypes().contains(message.getContent().getType())) {
-                        if (!m_messagesStore.checkUserClientInChatroom(fromUser, clientID, message.getConversation().getTarget())) {
-                            return ErrorCode.ERROR_CODE_NOT_IN_CHATROOM;
-                        }
+                    String chatroomId = message.getConversation().getTarget();
+                    // 聊天室成员身份始终校验，例外类型不能绕过
+                    if (!m_messagesStore.checkUserClientInChatroom(fromUser, clientID, chatroomId)) {
+                        return ErrorCode.ERROR_CODE_NOT_IN_CHATROOM;
                     }
                 } else if (message.getConversation().getType() == ProtoConstants.ConversationType.ConversationType_Channel) {
-                    if(!m_messagesStore.getGroupMuteExceptionTypes().contains(message.getContent().getType())) {
-                        if (!m_messagesStore.canSendMessageInChannel(fromUser, message.getConversation().getTarget())) {
-                            return ErrorCode.ERROR_CODE_NOT_IN_CHANNEL;
-                        }
+                    // 频道成员/订阅关系始终校验，不能通过禁言例外类型绕过
+                    if (!m_messagesStore.canSendMessageInChannel(fromUser, message.getConversation().getTarget())) {
+                        return ErrorCode.ERROR_CODE_NOT_IN_CHANNEL;
                     }
                 }
             } else if (message.getConversation().getType() == ProtoConstants.ConversationType.ConversationType_Group) {
